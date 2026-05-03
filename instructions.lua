@@ -80,15 +80,16 @@ end
 function instructions:ext16()
     local pc = self.cpu.registers.pc()
     self.cpu.registers.pc(pc + 2)
+    local addr = bit.bor(bit.lshift(self.cpu.memory[pc], 8), self.cpu.memory[pc + 1])
     return function(newValue)
         if newValue then
-            self.cpu.memory[self.cpu.memory[pc]], self.cpu.memory[self.cpu.memory[pc + 1]] =
+            self.cpu.memory[addr], self.cpu.memory[addr + 1] =
                 bit.rshift(bit.band(newValue, 0xFFFF), 8),
                 bit.band(newValue, 0xFF)
         else
             return bit.bor(
-                bit.lshift(self.cpu.memory[self.cpu.memory[pc]], 8),
-                self.cpu.memory[self.cpu.memory[pc + 1]]
+                bit.lshift(self.cpu.memory[addr], 8),
+                self.cpu.memory[addr + 1]
             )
         end
     end
@@ -207,10 +208,11 @@ end
 
 -- ASR
 function instructions:asr(addr_mode)
-    local result = bit.bor(bit.rshift(addr_mode(), 1), 0x80)
+    local value = addr_mode()
+    local result = bit.bor(bit.rshift(value, 1), bit.band(value, 0x80))
     self.cpu.registers.status.n = bit.band(result, 0x80) ~= 0
     self.cpu.registers.status.z = bit.band(result, 0xFF) == 0
-    self.cpu.registers.status.c = bit.band(addr_mode(), 0x01) == 1
+    self.cpu.registers.status.c = bit.band(value, 0x01) == 1
     self.cpu.registers.status.v = self.cpu.registers.status.c ~= self.cpu.registers.status.n
     addr_mode(result)
 end
@@ -245,14 +247,14 @@ end
 
 -- BGT
 function instructions:bgt(addr_mode)
-    if (not self.cpu.registers.status.z) or (self.cpu.registers.status.n == self.cpu.registers.status.v) then
+    if (not self.cpu.registers.status.z) and (self.cpu.registers.status.n == self.cpu.registers.status.v) then
         self.cpu.registers.pc(addr_mode())
     end
 end
 
 -- BHI
 function instructions:bhi(addr_mode)
-    if self.cpu.registers.status.c or self.cpu.registers.status.z then
+    if (not self.cpu.registers.status.c) and (not self.cpu.registers.status.z) then
         self.cpu.registers.pc(addr_mode())
     end
 end
@@ -261,7 +263,7 @@ end
 function instructions:bit(addr_mode, acc)
     local result = bit.band(self.cpu.registers[acc](), addr_mode())
     self.cpu.registers.status.z = bit.band(result, 0xFF) == 0
-    self.cpu.registers.status.n = result > 0xFF
+    self.cpu.registers.status.n = bit.band(result, 0x80) ~= 0
     self.cpu.registers.status.v = false
 end
 

@@ -87,9 +87,7 @@ local function pia_port(peripheral)
     })
 end
 
---local function pia(a, b)
-    return {
-        a = pia_port(a),
-        b = pia_port(b)
-    }
---end
+return {
+    a = pia_port(a),
+    b = pia_port(b)
+}
