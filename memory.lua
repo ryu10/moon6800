@@ -18,8 +18,8 @@ local memory = setmetatable({
     end
 }, {
     __index = function(self, address)
-        if address == "initialized" then
-            return self.ram.initialized
+        if type(address) ~= "number" then
+            return rawget(self, address)
         end
         if address == self.breakpoint.address and self.breakpoint.read then
             self.cpu.pause = true
@@ -33,6 +33,10 @@ local memory = setmetatable({
         return 0
     end,
     __newindex = function(self, address, newValue)
+        if type(address) ~= "number" then
+            rawset(self, address, newValue)
+            return
+        end
         if address == self.breakpoint.address and self.breakpoint.write then
             self.cpu.pause = true
         end

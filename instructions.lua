@@ -684,8 +684,8 @@ end
 function instructions:swi()
     self.cpu:saveToStack()
     self.cpu.registers.status.i = true
-    local n = self.cpu.memory.eprom.startAddress + self.cpu.memory.eprom.size - 1
-    self.cpu.registers.pc(bit.bor(bit.lshift(self.cpu.memory[n - 5], 8), self.cpu.memory[n - 4]))
+    -- SWI vector at 0xFFFA/0xFFFB (M6800 vector table)
+    self.cpu.registers.pc(bit.bor(bit.lshift(self.cpu.memory[0xFFFA], 8), self.cpu.memory[0xFFFB]))
 end
 
 -- TAB
