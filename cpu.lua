@@ -61,7 +61,9 @@ local CPU = {
         --i = register(0xFF), -- interrupt flag
         status = status
     },
-    nmi = false, -- non-maskable interrupt control input
+    nmi = false, -- non-maskable interrupt input pin level
+    nmi_prev = false, -- previous NMI pin level (for edge detect)
+    nmi_pending = false, -- latched NMI event
     irq = false, -- interrupt request
     key_status = {},
     screen = {}, -- TODO implement as module?
@@ -77,6 +79,8 @@ function CPU:init(memory)
 
     self.reset = true
     self.instructions = 0
+    self.nmi_prev = false
+    self.nmi_pending = false
 end
 
 function CPU:saveToStack()
@@ -134,13 +138,22 @@ function CPU:execute(operation)
     return operation.cycles or 0
 end
 
+local function latch_nmi_edge(self)
+    if self.nmi and not self.nmi_prev then
+        self.nmi_pending = true
+    end
+    self.nmi_prev = self.nmi
+end
+
 function CPU:cycle()
+    latch_nmi_edge(self)
+
     if self.halt then
         if self.catch_fire then
             self:fetch()
         else -- TODO waiting != halted, so maybe move this
-            if self.nmi then
-                self.nmi = false
+            if self.nmi_pending then
+                self.nmi_pending = false
                 self.registers.status.i = true -- TODO ?
                 local n = 0xFFFF
                 self.registers.pc(bit.band(bit.lshift(self.memory[n - 3], 8), self.memory[n - 2]))
@@ -157,8 +170,8 @@ function CPU:cycle()
             self.reset = false
             local n = 0xFFFF
             self.registers.pc(bit.bor(bit.lshift(self.memory[n - 1], 8), self.memory[n]))
-        elseif self.nmi then
-            self.nmi = false
+        elseif self.nmi_pending then
+            self.nmi_pending = false
             self:saveToStack()
             local n = 0xFFFF
             self.registers.pc(bit.bor(bit.lshift(self.memory[n - 3], 8), self.memory[n - 2]))
